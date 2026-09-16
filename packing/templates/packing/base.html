@@ -1,0 +1,42 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI Box Selection System{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'packing/css/style.css' %}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{% url 'dashboard' %}" class="brand">
+            <div class="brand-icon">📦</div>
+            <span class="brand-text">OptiBox AI</span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard & Simulator</a></li>
+            <li><a href="{% url 'product_list' %}" class="nav-link {% if request.resolver_match.url_name == 'product_list' %}active{% endif %}">Products Catalog</a></li>
+            <li><a href="{% url 'box_list' %}" class="nav-link {% if request.resolver_match.url_name == 'box_list' %}active{% endif %}">Box Inventory</a></li>
+            <li><a href="{% url 'order_create' %}" class="nav-link {% if request.resolver_match.url_name == 'order_create' %}active{% endif %}">Create Order</a></li>
+        </ul>
+    </nav>
+
+    <div class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="glass-card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--accent-emerald); padding: 1rem;">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer>
+        <p>OptiBox AI — Algorithmic Shipping Box Recommendation System &copy; 2026</p>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

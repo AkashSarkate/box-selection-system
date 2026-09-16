@@ -1,0 +1,60 @@
+{% extends 'packing/base.html' %}
+
+{% block title %}Create Order — OptiBox AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Create Customer Order</h1>
+    <p class="page-subtitle">Assemble items into a new customer order and run automatic box selection.</p>
+</div>
+
+<div class="glass-card" style="max-width: 800px; margin: 0 auto;">
+    <h3 class="card-title">📝 New Order Details</h3>
+    <form method="POST">
+        {% csrf_token %}
+        <div class="form-group">
+            <label class="form-label">Customer Name</label>
+            <input type="text" name="customer_name" class="form-control" placeholder="e.g. John Doe" required>
+        </div>
+
+        <h4 style="margin-top: 1.5rem; margin-bottom: 1rem; color: var(--text-muted); font-size: 0.95rem;">Order Line Items</h4>
+
+        <div id="orderItems">
+            <div class="order-item-row" style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                <div style="flex: 2;">
+                    <select name="product_id" class="form-control" required>
+                        <option value="">-- Select Product --</option>
+                        {% for p in products %}
+                            <option value="{{ p.id }}">{{ p.name }} ({{ p.sku }}) — {{ p.weight }}kg</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="flex: 1;">
+                    <input type="number" name="quantity" class="form-control" value="1" min="1" required placeholder="Qty">
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-bottom: 1.5rem;">
+            <button type="button" id="addOrderLineBtn" class="btn btn-outline" style="font-size: 0.85rem;">+ Add Another Product</button>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Create Order & Calculate Box</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('addOrderLineBtn').addEventListener('click', function() {
+    const container = document.getElementById('orderItems');
+    const firstRow = container.querySelector('.order-item-row');
+    if (firstRow) {
+        const newRow = firstRow.cloneNode(true);
+        newRow.querySelector('select').value = '';
+        newRow.querySelector('input').value = 1;
+        container.appendChild(newRow);
+    }
+});
+</script>
+{% endblock %}

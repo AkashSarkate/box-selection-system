@@ -1,0 +1,296 @@
+{% extends 'packing/base.html' %}
+
+{% block title %}Dashboard & Simulator — OptiBox AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Warehouse Box Selection Engine</h1>
+    <p class="page-subtitle">Algorithmic 3D spatial packing, weight limit validation & cost optimization powered by AI.</p>
+</div>
+
+<!-- Stat Row -->
+<div class="grid-4" style="margin-bottom: 2rem;">
+    <div class="glass-card stat-box">
+        <div class="stat-icon">📦</div>
+        <div>
+            <div class="stat-val">{{ boxes.count }}</div>
+            <div class="stat-lbl">Active Boxes</div>
+        </div>
+    </div>
+    <div class="glass-card stat-box">
+        <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); border-color: rgba(6, 182, 212, 0.3);">🏷️</div>
+        <div>
+            <div class="stat-val">{{ products.count }}</div>
+            <div class="stat-lbl">Product Catalog</div>
+        </div>
+    </div>
+    <div class="glass-card stat-box">
+        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald); border-color: rgba(16, 185, 129, 0.3);">📋</div>
+        <div>
+            <div class="stat-val">{{ recent_orders.count }}</div>
+            <div class="stat-lbl">Recent Orders</div>
+        </div>
+    </div>
+    <div class="glass-card stat-box">
+        <div class="stat-icon" style="background: rgba(245, 158, 11, 0.15); color: var(--accent-amber); border-color: rgba(245, 158, 11, 0.3);">🤖</div>
+        <div>
+            <div class="stat-val">{{ recent_recommendations.count }}</div>
+            <div class="stat-lbl">Evaluations Run</div>
+        </div>
+    </div>
+</div>
+
+<!-- Simulator Section -->
+<div class="sim-wrapper">
+    <!-- Item Builder Form -->
+    <div class="glass-card">
+        <h3 class="card-title">✨ Interactive Box Calculator</h3>
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1.5rem;">
+            Select items or input custom dimensions to simulate 3D packing.
+        </p>
+
+        <form id="simForm">
+            <div id="itemRows">
+                <div class="item-row" style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-bottom: 1rem; position: relative;">
+                    <button type="button" class="btn-remove-row" style="position: absolute; top: 8px; right: 8px; background: transparent; border: none; color: var(--accent-rose); font-size: 1rem; cursor: pointer; display: none;">✕</button>
+                    <div class="form-group">
+                        <label class="form-label">Select Product</label>
+                        <select class="form-control prod-select">
+                            {% for p in products %}
+                                <option value="{{ p.id }}" data-len="{{ p.length }}" data-width="{{ p.width }}" data-height="{{ p.height }}" data-weight="{{ p.weight }}">
+                                    {{ p.name }} ({{ p.length }}x{{ p.width }}x{{ p.height }}cm, {{ p.weight }}kg) {% if p.is_fragile %}⚠️ Fragile{% endif %}
+                                </option>
+                            {% empty %}
+                                <option value="">No products available. Add products first.</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 1rem; align-items: center;">
+                        <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                            <label class="form-label">Quantity</label>
+                            <input type="number" class="form-control prod-qty" value="1" min="1" max="50">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
+                <button type="button" id="addItemBtn" class="btn btn-outline" style="flex: 1; font-size: 0.85rem;">+ Add Another Item</button>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%;">
+                ⚡ Recommend Optimal Box
+            </button>
+        </form>
+    </div>
+
+    <!-- Recommendation Output Panel -->
+    <div class="glass-card result-card" id="outputPanel">
+        <div id="initialState" style="text-align: center; padding: 4rem 1rem; color: var(--text-muted);">
+            <div style="font-size: 3.5rem; margin-bottom: 1rem; opacity: 0.7;">📦</div>
+            <h3>Ready for Calculation</h3>
+            <p style="font-size: 0.9rem; margin-top: 0.5rem;">Select products on the left and click "Recommend Optimal Box" to run 3D orientation & cost evaluation.</p>
+        </div>
+
+        <div id="resultContent" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem;">
+                <div>
+                    <span class="badge badge-emerald" id="resBadge" style="margin-bottom: 0.5rem;">BEST MATCH</span>
+                    <h2 class="result-box-title" id="resBoxName">Standard Medium Box</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem;" id="resBoxCode">CODE: BOX-MED-01</p>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 2rem; font-weight: 800; color: var(--accent-emerald);" id="resBoxCost">$2.50</div>
+                    <span style="font-size: 0.8rem; color: var(--text-dim);">Estimated Box Cost</span>
+                </div>
+            </div>
+
+            <!-- Utilization Metrics -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: var(--radius-sm);">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+                        <span style="color: var(--text-muted);">Volume Utilization</span>
+                        <span id="resVolPct" style="font-weight: 700;">64.2%</span>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-fill" id="resVolFill" style="width: 64%;"></div>
+                    </div>
+                </div>
+
+                <div style="background: rgba(255,255,255,0.03); padding: 1rem; border-radius: var(--radius-sm);">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+                        <span style="color: var(--text-muted);">AI Efficiency Score</span>
+                        <span id="resScore" style="font-weight: 700; color: var(--accent-cyan);">88/100</span>
+                    </div>
+                    <div class="metric-bar">
+                        <div class="metric-fill" id="resScoreFill" style="width: 88%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-emerald));"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Insights Box -->
+            <div class="ai-tip-box">
+                <h4 style="color: var(--primary); font-size: 0.95rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+                    🤖 AI Warehouse Operator Advice
+                </h4>
+                <p id="resRationale" style="font-size: 0.88rem; color: var(--text-main); margin-bottom: 0.75rem; line-height: 1.5;"></p>
+                <ul class="instruction-list" id="resInstructions"></ul>
+            </div>
+
+            <!-- Other fitting candidates -->
+            <div style="margin-top: 1.75rem;" id="candidatesWrapper">
+                <h4 style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 0.75rem;">Other Evaluated Candidates</h4>
+                <div id="validBoxesList" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const simForm = document.getElementById('simForm');
+    const itemRows = document.getElementById('itemRows');
+    const addItemBtn = document.getElementById('addItemBtn');
+
+    function updateRemoveButtons() {
+        const rows = itemRows.querySelectorAll('.item-row');
+        rows.forEach((r, idx) => {
+            const removeBtn = r.querySelector('.btn-remove-row');
+            if (removeBtn) {
+                removeBtn.style.display = rows.length > 1 ? 'block' : 'none';
+            }
+        });
+    }
+
+    itemRows.addEventListener('click', function(e) {
+        if (e.target && e.target.classList.contains('btn-remove-row')) {
+            const row = e.target.closest('.item-row');
+            if (itemRows.querySelectorAll('.item-row').length > 1) {
+                row.remove();
+                updateRemoveButtons();
+            }
+        }
+    });
+
+    addItemBtn.addEventListener('click', function() {
+        const firstRow = itemRows.querySelector('.item-row');
+        if (!firstRow) return;
+        const newRow = firstRow.cloneNode(true);
+        newRow.querySelector('.prod-qty').value = 1;
+        itemRows.appendChild(newRow);
+        updateRemoveButtons();
+    });
+
+    updateRemoveButtons();
+
+    simForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const rows = itemRows.querySelectorAll('.item-row');
+        const items = [];
+        
+        rows.forEach(r => {
+            const select = r.querySelector('.prod-select');
+            const qtyInput = r.querySelector('.prod-qty');
+            if (select.value && qtyInput.value) {
+                items.push({
+                    product_id: parseInt(select.value),
+                    quantity: parseInt(qtyInput.value)
+                });
+            }
+        });
+
+        if (items.length === 0) {
+            alert('Please select at least one product.');
+            return;
+        }
+
+        fetch('/api/recommend-box/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ items: items })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success' && data.selected_box) {
+                document.getElementById('initialState').style.display = 'none';
+                document.getElementById('resultContent').style.display = 'block';
+
+                document.getElementById('resBadge').className = 'badge badge-emerald';
+                document.getElementById('resBadge').innerText = 'BEST MATCH';
+                document.getElementById('resBoxName').innerText = data.selected_box.name;
+                document.getElementById('resBoxCode').innerText = 'CODE: ' + data.selected_box.code + ' (' + data.selected_box.dimensions + ')';
+                document.getElementById('resBoxCost').innerText = '$' + data.selected_box.cost.toFixed(2);
+
+                const util = data.ai_insights.volume_utilization || 0;
+                document.getElementById('resVolPct').innerText = util + '%';
+                document.getElementById('resVolFill').style.width = util + '%';
+
+                const score = data.ai_insights.efficiency_score || 0;
+                document.getElementById('resScore').innerText = score + '/100';
+                document.getElementById('resScoreFill').style.width = score + '%';
+
+                document.getElementById('resRationale').innerText = data.ai_insights.rationale;
+
+                const instructionsList = document.getElementById('resInstructions');
+                instructionsList.innerHTML = '';
+                data.ai_insights.packing_instructions.forEach(ins => {
+                    const li = document.createElement('li');
+                    li.innerText = ins;
+                    instructionsList.appendChild(li);
+                });
+
+                // Other valid boxes list
+                document.getElementById('candidatesWrapper').style.display = 'block';
+                const validList = document.getElementById('validBoxesList');
+                validList.innerHTML = '';
+                data.valid_boxes.forEach((b, idx) => {
+                    const div = document.createElement('div');
+                    div.style.cssText = 'display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.8rem; background: rgba(255,255,255,0.02); border-radius: 6px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.05);';
+                    div.innerHTML = `
+                        <span>${idx === 0 ? '🏆' : '▫️'} <strong>${b.name}</strong> (${b.code})</span>
+                        <span style="color: var(--accent-cyan);">$${b.cost.toFixed(2)} | ${b.utilization_pct}% vol</span>
+                    `;
+                    validList.appendChild(div);
+                });
+
+            } else if (data.status === 'success' && !data.selected_box) {
+                document.getElementById('initialState').style.display = 'none';
+                document.getElementById('resultContent').style.display = 'block';
+                document.getElementById('resBadge').className = 'badge badge-rose';
+                document.getElementById('resBadge').innerText = 'NO MATCH';
+                document.getElementById('resBoxName').innerText = 'No Suitable Box Found';
+                document.getElementById('resBoxCode').innerText = 'Items exceed weight or 3D spatial capacity of available inventory';
+                document.getElementById('resBoxCost').innerText = 'N/A';
+                document.getElementById('resVolPct').innerText = '0%';
+                document.getElementById('resVolFill').style.width = '0%';
+                document.getElementById('resScore').innerText = '0/100';
+                document.getElementById('resScoreFill').style.width = '0%';
+                document.getElementById('resRationale').innerText = data.ai_insights ? data.ai_insights.rationale : 'No active box can contain these items.';
+                
+                const instructionsList = document.getElementById('resInstructions');
+                instructionsList.innerHTML = '';
+                if (data.ai_insights && data.ai_insights.packing_instructions) {
+                    data.ai_insights.packing_instructions.forEach(ins => {
+                        const li = document.createElement('li');
+                        li.innerText = ins;
+                        instructionsList.appendChild(li);
+                    });
+                }
+                document.getElementById('candidatesWrapper').style.display = 'none';
+            } else {
+                alert(data.error || 'Evaluation failed.');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('Server error occurred during box recommendation.');
+        });
+    });
+});
+</script>
+{% endblock %}

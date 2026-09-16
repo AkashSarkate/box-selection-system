@@ -1,0 +1,87 @@
+{% extends 'packing/base.html' %}
+
+{% block title %}Order #{{ order.order_number }} — OptiBox AI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h1 class="page-title">Order #{{ order.order_number }}</h1>
+            <p class="page-subtitle">Customer: {{ order.customer_name }} | Created: {{ order.created_at|date:"M d, Y H:i" }}</p>
+        </div>
+        <span class="badge badge-emerald" style="font-size: 0.9rem; padding: 0.4rem 1rem;">STATUS: {{ order.status }}</span>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Order Items Summary -->
+    <div class="glass-card">
+        <h3 class="card-title">🛒 Order Items</h3>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Product</th>
+                    <th>Qty</th>
+                    <th>Unit Weight</th>
+                    <th>Total Volume</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in order.items.all %}
+                <tr>
+                    <td>
+                        <strong>{{ item.product.name }}</strong><br>
+                        <span style="font-size: 0.75rem; color: var(--text-dim);">{{ item.product.sku }}</span>
+                        {% if item.product.is_fragile %}<span class="badge badge-rose" style="font-size: 0.7rem; margin-left: 0.25rem;">FRAGILE</span>{% endif %}
+                    </td>
+                    <td><strong>x{{ item.quantity }}</strong></td>
+                    <td>{{ item.product.weight }} kg</td>
+                    <td>{{ item.product.volume|floatformat:0 }} cm³</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; color: var(--text-muted); font-size: 0.9rem;">
+            <span>Total Weight: <strong>{{ order.total_weight|floatformat:2 }} kg</strong></span>
+            <span>Total Raw Volume: <strong>{{ order.total_volume|floatformat:0 }} cm³</strong></span>
+        </div>
+    </div>
+
+    <!-- Recommended Box Card -->
+    <div class="glass-card result-card">
+        <h3 class="card-title" style="color: var(--accent-cyan);">📦 Recommended Shipping Box</h3>
+        {% if rec_result.selected_box %}
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem;">
+                <div>
+                    <h2 class="result-box-title">{{ rec_result.selected_box.name }}</h2>
+                    <p style="color: var(--text-muted); font-size: 0.88rem;">CODE: {{ rec_result.selected_box.code }}</p>
+                    <p style="color: var(--text-dim); font-size: 0.85rem;">Internal Dims: {{ rec_result.selected_box.length }}×{{ rec_result.selected_box.width }}×{{ rec_result.selected_box.height }} cm</p>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 2.2rem; font-weight: 800; color: var(--accent-emerald);">${{ rec_result.selected_box.cost }}</div>
+                    <span style="font-size: 0.8rem; color: var(--text-dim);">Box Unit Cost</span>
+                </div>
+            </div>
+
+            <div class="ai-tip-box" style="margin-top: 1rem;">
+                <h4 style="color: var(--primary); font-size: 0.95rem; margin-bottom: 0.5rem;">🤖 AI Rationale & Packing Guidance</h4>
+                <p style="font-size: 0.88rem; line-height: 1.5; color: var(--text-main); margin-bottom: 0.75rem;">
+                    {{ ai_insights.rationale }}
+                </p>
+                <ul class="instruction-list">
+                    {% for ins in ai_insights.packing_instructions %}
+                        <li>{{ ins }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% else %}
+            <div style="text-align: center; padding: 2rem;">
+                <div style="font-size: 3rem; color: var(--accent-rose);">⚠️</div>
+                <h3 style="margin-top: 0.5rem;">No Box Fits Order</h3>
+                <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 0.5rem;">{{ ai_insights.rationale }}</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
