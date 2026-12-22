@@ -1,89 +1,88 @@
-# OptiBox AI — AI-Assisted Box Selection System
+# OptiBox — Box Selection System
 
-An intelligent, Django-powered e-commerce box recommendation engine that automatically selects the most cost-effective shipping box for customer orders based on 3D spatial dimensions, item weight constraints, volumetric cushioning buffers, and box costs.
+[![Django CI](https://github.com/AkashSarkate/box-selection-system/actions/workflows/ci.yml/badge.svg)](https://github.com/AkashSarkate/box-selection-system/actions/workflows/ci.yml)
 
----
-
-## 🌟 Key Features
-
-1. **3D Spatial Rotation Engine**: Evaluates all 6 possible 3D orientations (`L×W×H`, `L×H×W`, `W×L×H`, `W×H×L`, `H×L×W`, `H×W×L`) for each product to ensure accurate spatial fit inside shipping boxes.
-2. **First-Fit Decreasing (FFD) 3D Shelf Packing**: Multi-item 3D shelf packing heuristic algorithm to simulate stacking and layer layout within box dimensions.
-3. **Weight & Cushioning Safeguards**: Rejects boxes exceeding max load capacity and automatically applies a 10% volumetric safety buffer for fragile items.
-4. **Cost Optimization**: Ranks all candidate fitting boxes by unit cost ($) to select the absolute cheapest box that safely accommodates the order.
-5. **AI Recommendation Assistant**: Generates human-readable warehouse packing steps, volume utilization meters, weight ratio warnings, and cost-savings breakdowns.
-6. **Modern Dark-Mode Dashboard**: Interactive Web UI featuring live box simulation, product catalog management, box inventory controls, and customer order workflows.
-7. **RESTful API Endpoint**: `/api/recommend-box/` for programmatic box recommendation integration with external WMS / ERP applications.
+A Django web application and REST API that selects the lowest-cost active shipping box capable of holding an order, accounting for 3D item rotations, weight limits, a 10% fragile volume buffer, and multi-item shelf packing.
 
 ---
 
-## 🏗️ System Architecture & Data Model
+## Features
 
-```
- ┌──────────────────────┐        ┌───────────────────────────┐        ┌──────────────────────────────┐
- │   Customer Order     │ ──────>│  3D Box Selection Engine  │ ──────>│  AI Recommendation Assistant │
- │ (Products & Quantity)│        │ (Rotation, Weight, Cost)  │        │ (Rationale, Instructions)    │
- └──────────────────────┘        └───────────────────────────┘        └──────────────────────────────┘
-                                               │
-                                               ▼
-                                 ┌───────────────────────────┐
-                                 │ Recommended Shipping Box  │
-                                 │   + Utilization Metrics   │
-                                 └───────────────────────────┘
-```
-
-### Models (`packing/models.py`)
-- **`Product`**: `name`, `sku`, `length`, `width`, `height` (cm), `weight` (kg), `is_fragile`
-- **`Box`**: `name`, `code`, `length`, `width`, `height` (cm), `max_weight` (kg), `cost` ($), `is_active`
-- **`Order`**: `order_number`, `customer_name`, `status`
-- **`OrderItem`**: `order` (FK), `product` (FK), `quantity`
-- **`PackingRecommendation`**: Audit log of box evaluations, volume utilization, and AI explanations.
+- **3D Orientation Checks:** Evaluates unique permutations of `(L, W, H)` (up to 6 orientations per item) against active box dimensions.
+- **3D Shelf-Packing Heuristic:** Uses a First-Fit Decreasing (FFD) layer/row heuristic (`PackingEngine.fit_3d_shelf_packing`) to simulate packing multiple items into a box.
+- **Weight & Fragile Safeguards:** Rejects boxes exceeding `max_weight` and applies a 10% volumetric buffer (`buffer_ratio = 1.10`) when any item is marked `is_fragile`.
+- **Cost Optimization:** Ranks fitting boxes by ascending `cost`, breaking ties by highest space `utilization`.
+- **Rule-Based Recommendation Assistant:** `AIRecommendationAssistant` generates deterministic packing instructions, utilization metrics, an efficiency score, and cost savings vs. the next-cheapest fitting box (no external LLM calls).
+- **Dashboard & Inventory UI:** Manage products, shipping boxes, and customer orders with live box evaluations.
+- **REST API:** `POST /api/recommend-box/` accepts database product IDs, an existing `order_id`, or ad-hoc `custom_items`.
 
 ---
 
-## 🚀 Quick Start Guide
+## Tech Stack
 
-### 1. Requirements
-- Python 3.10+
-- Django 4.2+
+- **Backend:** Python 3.10+, Django 4.2
+- **Database:** SQLite (default for local development; `db.sqlite3` is gitignored)
+- **Frontend:** Django Templates, CSS
+- **CI:** GitHub Actions (`.github/workflows/ci.yml`)
 
-### 2. Setup & Installation
+---
+
+## Data Model (`packing/models.py`)
+
+- **`Product`:** `name`, `sku`, `length`, `width`, `height` (cm), `weight` (kg), `is_fragile`
+- **`Box`:** `name`, `code`, `length`, `width`, `height` (cm), `max_weight` (kg), `cost`, `is_active`
+- **`Order`:** `order_number`, `customer_name`, `status`
+- **`OrderItem`:** `order` (FK), `product` (FK), `quantity`
+- **`PackingRecommendation`:** Audit log storing selected box, weight, volume, utilization, and serialized insights.
+
+---
+
+## Setup Steps
+
 ```bash
-# Navigate to project directory
-cd /home/akash/.gemini/antigravity/scratch/box_selection_system
+# 1. Clone the repository
+git clone https://github.com/AkashSarkate/box-selection-system.git
+cd box-selection-system
 
-# Apply database migrations
+# 2. Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure environment variables (optional for local dev; see .env.example)
+export DJANGO_DEBUG=True
+export DJANGO_SECRET_KEY="$(python3 -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())')"
+
+# 5. Run migrations and load sample catalog/boxes
 python3 manage.py migrate
-
-# Seed sample box inventory and product catalog
 python3 manage.py seed_data
+
+# 6. Start the development server
+python3 manage.py runserver
 ```
 
-### 3. Run Development Server
-```bash
-python3 manage.py runserver 0.0.0.0:8000
-```
-Open your browser at `http://127.0.0.1:8000/` to access the interactive dashboard.
+Open `http://127.0.0.1:8000/` in your browser.
 
 ---
 
-## 🧪 Running Unit & Integration Tests
-
-The test suite covers single items, 3D rotations, weight limit violations, multi-item bundles, fragile buffers, cost minimization, and API endpoints.
+## Running Tests
 
 ```bash
-# Run all tests
+python3 manage.py check
 python3 manage.py test packing --noinput -v 2
-
-# Output is saved in TEST_OUTPUT.md
 ```
+
+Tests cover 3D orientation counts, single-item rotation, multi-item shelf packing, weight limits, fragile buffering, inactive boxes, cost tie-breaking, rule-based assistant insights, HTML views, and API error/success responses.
 
 ---
 
-## 📡 REST API Documentation
+## REST API
 
-### POST `/api/recommend-box/`
+### `POST /api/recommend-box/`
 
-**Request Body (Database Products)**:
+**By database products:**
 ```json
 {
   "items": [
@@ -93,7 +92,14 @@ python3 manage.py test packing --noinput -v 2
 }
 ```
 
-**Request Body (Custom Ad-hoc Dimensions)**:
+**By existing order ID:**
+```json
+{
+  "order_id": 1
+}
+```
+
+**By ad-hoc dimensions:**
 ```json
 {
   "custom_items": [
@@ -102,31 +108,24 @@ python3 manage.py test packing --noinput -v 2
 }
 ```
 
-**Response Sample**:
-```json
-{
-  "status": "success",
-  "recommendation_id": 1,
-  "selected_box": {
-    "id": 2,
-    "name": "Medium Shipping Box",
-    "code": "BOX-MED-01",
-    "cost": 1.85,
-    "dimensions": "30.0x20.0x15.0 cm",
-    "max_weight": 7.5
-  },
-  "total_weight_kg": 3.4,
-  "total_volume_cm3": 4500.0,
-  "has_fragile_items": true,
-  "ai_insights": {
-    "summary": "Recommended Box: Medium Shipping Box ($1.85)",
-    "rationale": "Box 'Medium Shipping Box' (BOX-MED-01) selected as the most cost-effective option at $1.85...",
-    "packing_instructions": [
-      "1. Place the heaviest or largest base items at the bottom of the box.",
-      "⚠️ FRAGILE ITEM DETECTED: Use bubble wrap / air cushions around fragile components."
-    ],
-    "efficiency_score": 78.5,
-    "cost_savings": 1.55
-  }
-}
-```
+Returns `200 OK` with `selected_box`, `total_weight_kg`, `total_volume_cm3`, `has_fragile_items`, `ai_insights`, `valid_boxes`, and `rejected_boxes` (with rejection reasons). Returns `400`, `404`, or `405` on invalid payloads, missing IDs, or non-POST requests.
+
+---
+
+## Screenshots
+
+*To be added after running locally — capture screenshots of the dashboard, order detail recommendation view, and box inventory page.*
+
+---
+
+## Design Decisions & Limitations
+
+- **Deterministic "AI" assistant:** `AIRecommendationAssistant` uses transparent rule-based scoring and text templates rather than calling a paid/external LLM API, keeping recommendations fast, predictable, and zero-cost.
+- **Greedy shelf heuristic:** `fit_3d_shelf_packing` is a First-Fit Decreasing layer heuristic rather than an exact 3D bin-packing solver, so edge-case combinations may miss a tighter optimal arrangement.
+- **Volumetric fragile buffer:** Fragile orders apply a `1.10x` buffer to total volume rather than inflating each item's bounding box dimensions, so `fit_3d_shelf_packing` still packs unbuffered item dimensions.
+- **CSRF exemption on API route:** `POST /api/recommend-box/` is decorated with `@csrf_exempt` for easier programmatic calls; production deployments should add token authentication and rate limiting.
+- **Default SQLite database:** Suitable for local development and testing; configure PostgreSQL/MySQL for concurrent production workloads.
+
+## Project Notes
+
+Additional build notes and prior outputs are organized under [`docs/`](./docs/).

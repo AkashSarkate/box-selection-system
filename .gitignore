@@ -6,8 +6,19 @@ __pycache__/
 .Python
 env/
 venv/
+.venv/
 ENV/
 *.log
+
+# Database & Environment (never commit local DB or secrets)
+db.sqlite3
+db.sqlite3-journal
+.env
+.env.local
+
+# Testing
+.pytest_cache/
+.coverage
 
 # System & IDE
 .DS_Store
