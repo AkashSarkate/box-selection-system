@@ -114,7 +114,14 @@ Returns `200 OK` with `selected_box`, `total_weight_kg`, `total_volume_cm3`, `ha
 
 ## Screenshots
 
-*To be added after running locally — capture screenshots of the dashboard, order detail recommendation view, and box inventory page.*
+### Dashboard & Interactive Simulator
+![OptiBox Dashboard](./docs/screenshots/dashboard.png)
+
+### Live Box Recommendation Output
+![OptiBox Recommendation Result](./docs/screenshots/recommendation.png)
+
+### Box Inventory & Costs
+![OptiBox Box Inventory](./docs/screenshots/boxes.png)
 
 ---
 
